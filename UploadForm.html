@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: Arial; padding: 20px; }
+      label { font-weight: bold; }
+      input, select { width: 100%; padding: 6px; margin: 8px 0; }
+      button { padding: 10px 20px; background-color: #3498db; color: white; border: none; cursor: pointer; }
+      #loading { display: none; color: #e67e22; margin-top: 10px; font-style: italic; }
+    </style>
+  </head>
+  <body>
+    <h2>Thêm file vào thư mục</h2>
+
+    <form id="uploadForm">
+      <label>Khu vực:</label>
+      <select id="khuVuc" required></select>
+
+      <label>Tên trường:</label>
+      <input id="truong" type="text" placeholder="Nhập tên trường" required />
+
+      <label>Tháng:</label>
+      <input id="thang" type="number" min="1" max="12" placeholder="Ví dụ: 7" required />
+
+      <label>Giai đoạn:</label>
+      <select id="giaiDoan" required>
+        <option value="Giai đoạn 1">Giai đoạn 1</option>
+        <option value="Giai đoạn 2">Giai đoạn 2</option>
+      </select>
+
+      <label>Chọn file từ máy:</label>
+      <input id="fileInput" type="file" accept=".xlsx,.xls" required />
+
+      <br><br>
+      <button type="submit">Tải lên</button>
+      <div id="loading">🔄 Đang tải file lên, vui lòng chờ...</div>
+    </form>
+
+    <p id="result" style="color: green;"></p>
+
+    <script>
+      // Lấy danh sách khu vực
+      google.script.run.withSuccessHandler(function(khuVucList) {
+        const select = document.getElementById("khuVuc");
+        khuVucList.forEach(kv => {
+          const option = document.createElement("option");
+          option.value = kv;
+          option.textContent = kv;
+          select.appendChild(option);
+        });
+      }).getDanhSachKhuVuc();
+
+      // Submit form
+      document.getElementById("uploadForm").addEventListener("submit", function(e) {
+        e.preventDefault();
+
+        const khuVuc = document.getElementById("khuVuc").value.trim();
+        const truong = document.getElementById("truong").value.trim();
+        const thangStr = document.getElementById("thang").value.trim();
+        const giaiDoan = document.getElementById("giaiDoan").value.trim();
+        const file = document.getElementById("fileInput").files[0];
+
+        const thang = parseInt(thangStr);
+        if (!khuVuc || !truong || isNaN(thang) || thang < 1 || thang > 12 || !file) {
+          alert("⚠️ Vui lòng nhập đúng và đủ thông tin (đặc biệt là trường, tháng và file).");
+          return;
+        }
+
+        document.getElementById("loading").style.display = "block";
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const base64 = event.target.result.split(",")[1];
+          const data = {
+            khuVuc,
+            truong,
+            thang,
+            giaiDoan,
+            fileName: file.name,
+            mimeType: file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            base64
+          };
+
+          google.script.run
+            .withSuccessHandler(function(msg) {
+              document.getElementById("loading").style.display = "none";
+              alert(msg);
+              document.getElementById("uploadForm").reset();
+              document.getElementById("result").textContent = "✅ " + msg;
+              google.script.host.close();
+            })
+            .withFailureHandler(function(error) {
+              document.getElementById("loading").style.display = "none";
+              alert("❌ Lỗi khi tải lên: " + error.message);
+              document.getElementById("result").textContent = "❌ " + error.message;
+            })
+            .uploadFileToDrive(data);
+        };
+        reader.readAsDataURL(file);
+      });
+    </script>
+  </body>
+</html>
